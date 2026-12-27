@@ -183,36 +183,62 @@ const wro=new ResizeObserver(drawW);wro.observe($('wchart'));
 let cur=null;
 const atDay=(t,k)=>{const d=pd(k),o=new Date(t);d.setHours(o.getHours(),o.getMinutes(),o.getSeconds());return d.getTime()};
 const guessType=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<15?'Lunch':h<21?'Dinner':'Snack'};
-const normItem=x=>({name:String(x.name||''),portion:String(x.portion||''),cal:Math.round(+x.cal||0),p:Math.round(+(x.p??x.protein)||0),c:Math.round(+x.c||0),f:Math.round(+x.f||0)});
+const r2=n=>Math.round((+n||0)*100)/100;
+const normItem=x=>({name:String(x.name||''),portion:String(x.portion||''),cal:r2(x.cal),p:r2(x.p??x.protein),c:r2(x.c),f:r2(x.f)});
 function totals(){const s=cur.servings,T=k=>cur.items.reduce((a,x)=>a+(+x[k]||0),0)*s;return{cal:T('cal'),p:T('p'),c:T('c'),f:T('f')}}
 function openNew(mode){
  const now=Date.now(),day=view==='week'?sel:dk(),t=atDay(now,day);
- cur={id:'m_'+now,isNew:true,t,day,type:guessType(),name:'',servings:1,items:[],img:null,blob:null,edit:-1,busy:false,fix:null,code:null};
- if(mode==='quick'){cur.items=[normItem({})];cur.edit=0}
- if(mode==='desc')cur.fix='desc';
- showDet();
+ cur={id:'m_'+now,isNew:true,t,day,type:guessType(),name:'',servings:1,items:[],img:null,blob:null,edit:-1,busy:false,fix:mode==='desc'?'desc':null,code:null,quick:mode==='quick',ai:false,calSet:false,auto:true};
+ showDet();if(mode==='quick')$('dCal').focus();
 }
 function openMeal(id){
  const m=S.meals[id];if(!m)return;
- cur={id,isNew:false,t:m.t,day:m.day,type:m.type||'Snack',name:m.name||'',servings:+m.servings||1,items:(m.items||[]).map(normItem),img:m.img||m.thumb||null,blob:null,edit:-1,busy:false,fix:null,code:m.code||null};
+ cur={id,isNew:false,t:m.t,day:m.day,type:m.type||'Snack',name:m.name||'',servings:+m.servings||1,items:(m.items||[]).map(normItem),img:m.img||m.thumb||null,blob:null,edit:-1,busy:false,fix:null,code:m.code||null,quick:false,ai:false,calSet:true,auto:false};
+ if(!cur.items.length)cur.items=[normItem({name:m.name,cal:m.cal/cur.servings,p:m.protein/cur.servings,c:m.carbs/cur.servings,f:m.fat/cur.servings})];
  showDet();
 }
-function showDet(){$('det').classList.remove('hide');$('det').scrollTop=0;document.body.style.overflow='hidden';$('dStat').classList.add('hide');drawDet();if(cur.fix==='desc')setTimeout(()=>$('fixTxt').focus(),50)}
+function showDet(){$('det').classList.remove('hide');$('det').scrollTop=0;document.body.style.overflow='hidden';$('dStat').classList.add('hide');hint('');$('dName').value=cur.name;drawDet();if(cur.fix==='desc')$('fixTxt').focus()}
 function closeDet(){$('det').classList.add('hide');document.body.style.overflow='';cur=null}
 function drawDet(){
  const h=$('hero');h.classList.toggle('none',!okImg(cur.img));h.style.backgroundImage=okImg(cur.img)?`url(${cur.img})`:'';
  $('dDel').style.visibility=cur.isNew?'hidden':'visible';
  $('dDay').value=cur.day;$('dDay').max=addD(ws(dk()),6);
- $('dType').value=cur.type;if(document.activeElement!==$('dName'))$('dName').value=cur.name;
+ $('dTtl').textContent=cur.isNew?'Add to '+(cur.day===dk()?'today':DAY[wd(cur.day)]):'Edit food';
+ $('dType').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===cur.type));if(document.activeElement!==$('dName'))$('dName').value=cur.name;
  $('dServ').textContent=cur.servings;
- drawTot();
+ const desc=cur.fix==='desc';$('dForm').classList.toggle('hide',desc);$('dFoot').classList.toggle('hide',desc);$('byHand').classList.toggle('hide',!desc);
+ $('dIng').classList.toggle('hide',!(cur.ai||cur.items.length>1||cur.edit>=0));$('fixWrap').classList.toggle('hide',!(cur.ai||cur.img));
+ drawTot();drawRec();
  const fb=$('fixBox');fb.classList.toggle('hide',!cur.fix);
  if(cur.fix){$('fixTxt').placeholder=cur.fix==='desc'?'What did you eat? e.g. Chipotle chicken burrito bowl with rice, black beans, cheese and guac':"What's off? e.g. there's ranch dressing, it's 2 cups of rice, the chicken was fried";$('fixGo').textContent=cur.fix==='desc'?'Estimate calories':'Update results'}
- $('dItems').innerHTML=cur.items.length?cur.items.map((x,i)=>i===cur.edit?`<div class="ing ed"><input class="full" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="Food" aria-label="Food"><input data-i="${i}" data-f="portion" value="${esc(x.portion)}" placeholder="Amount, e.g. 1 cup" aria-label="Amount"><input data-i="${i}" data-f="cal" type="number" inputmode="numeric" value="${x.cal||''}" placeholder="Calories" aria-label="Calories"><div class="act"><button data-rm="${i}" style="color:var(--pro);padding:0 6px">Remove</button><button class="blk" data-ok>Done</button></div></div>`:`<button class="ing" data-ed="${i}"><span><b>${esc(x.name||'Item')}</b> <span class="mute">· ${fmt(x.cal)} cal</span></span><span class="mute" style="font-size:14px">${esc(x.portion)}</span></button>`).join(''):(cur.busy?'':'<div class="mute" style="padding:6px 2px">No ingredients yet.</div>');
+ drawItems();
 }
-function drawTot(){const t=totals(),b=cur.busy;
- $('dCal').textContent=b?'…':fmt(t.cal);$('dP').textContent=b?'…':fmt(t.p)+'g';$('dC').textContent=b?'…':fmt(t.c)+'g';$('dF').textContent=b?'…':fmt(t.f)+'g';
- ['dCal','dP','dC','dF'].forEach(i=>$(i).classList.toggle('busy',b))}
+function drawItems(){
+ $('dItems').innerHTML=cur.items.length?cur.items.map((x,i)=>i===cur.edit?`<div class="ing ed"><input class="full" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="Food" aria-label="Food"><input data-i="${i}" data-f="portion" value="${esc(x.portion)}" placeholder="Amount, e.g. 1 cup" aria-label="Amount"><input data-i="${i}" data-f="cal" type="number" inputmode="numeric" value="${Math.round(x.cal)||''}" placeholder="Calories" aria-label="Calories"><div class="act"><button data-rm="${i}" style="color:var(--pro);padding:0 6px">Remove</button><button class="ghost" data-ok>OK</button></div></div>`:`<button class="ing" data-ed="${i}"><span><b>${esc(x.name||'Item')}</b> <span class="mute">· ${fmt(x.cal)} cal</span></span><span class="mute" style="font-size:14px">${esc(x.portion)}</span></button>`).join(''):(cur.busy?'':'<div class="mute" style="padding:6px 2px">Nothing here yet.</div>');
+}
+function drawTot(){
+ const t=totals(),b=cur.busy,on=document.activeElement,has=cur.calSet||t.cal>0;
+ [['dCal',has?String(Math.round(t.cal)):'','0'],['dP',t.p?String(r1(t.p)):'','–'],['dC',t.c?String(r1(t.c)):'','–'],['dF',t.f?String(r1(t.f)):'','–']].forEach(([i,v,ph])=>{const e=$(i);e.disabled=b;e.placeholder=b?'…':ph;e.classList.toggle('busy',b);if(b)e.value='';else if(e!==on)e.value=v});
+ $('dDone').disabled=b;$('dDone').textContent=b?'Working…':!cur.isNew?'Save':t.cal>=.5?`Add ${fmt(t.cal)} calories`:'Add food';
+}
+function hint(t,bad){$('dHint').classList.toggle('hide',!t);$('dHint').textContent=t||'';$('calF').classList.toggle('bad',!!bad)}
+/* Typing a total. With several items, each one keeps its share. */
+let base=null;
+function setTotal(k,v){
+ if(!cur.items.length)cur.items=[normItem({})];
+ const b=base&&base.k===k&&base.v.length===cur.items.length?base.v:cur.items.map(x=>x[k]),sum=b.reduce((a,x)=>a+x,0),one=v/cur.servings;
+ cur.items.forEach((x,i)=>{x[k]=sum>0?b[i]*one/sum:i?0:one});
+}
+function recents(q){
+ const seen=new Set(),out=[];q=q.trim().toLowerCase();
+ for(const m of Object.values(S.meals).sort((a,b)=>b.t-a.t)){const n=String(m.name||'').trim(),k=n.toLowerCase();if(!n||k==='quick add'||seen.has(k)||q&&!k.includes(q))continue;seen.add(k);out.push(m);if(out.length===5)break}
+ return out;
+}
+let recs=[];
+function drawRec(){
+ recs=cur.quick&&!cur.code?recents(cur.name):[];
+ $('dRec').innerHTML=recs.length?'<p>Tap one you’ve had before</p>'+recs.map((m,i)=>`<button data-r="${i}"><span>${esc(m.name)}</span><b>${fmt(m.cal)} cal</b></button>`).join(''):'';
+}
 function stat(t){const s=$('dStat');s.classList.toggle('hide',!t);s.textContent=t||''}
 
 function loadImg(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}
@@ -242,23 +268,24 @@ Reply with ONLY JSON, no prose:
   const r=await sample(prompt,blob?{images:[blob],modelTier:'default'}:{modelTier:'default'});
   const m=(r.text||'').match(/\{[\s\S]*\}/),j=JSON.parse(m?m[0]:'{}');
   if(cur!==c0)return;
-  c0.items=(j.items||[]).map(normItem);
+  c0.items=(j.items||[]).map(normItem);c0.ai=c0.calSet=c0.items.length>0;c0.auto=!c0.ai;
   if(j.name&&(!c0.name||!fixing))c0.name=String(j.name);
   c0.busy=false;c0.fix=null;$('fixTxt').value='';
-  if(!c0.items.length)stat("I couldn't spot any food. Add items yourself or try another photo.");
-  else stat(`${j.confidence?'Confidence: '+j.confidence+'. ':''}${j.tip||''} Tap any ingredient to adjust.`);
+  if(!c0.items.length)stat("I couldn't spot any food. Type the calories yourself, or try again.");
+  else stat(`${j.confidence?'Confidence: '+j.confidence+'. ':''}${j.tip||''} You can change any number.`);
  }catch(e){
   if(cur!==c0)return;c0.busy=false;
-  stat(e&&e.code==='rate_limited'?'Too many estimates at once. Wait a minute and try again.':e&&e.code==='bad_key'?"Anthropic didn't accept your API key. Check it in Settings, or add ingredients by hand.":"The estimate didn't come through. Try again, or add ingredients by hand.");
+  stat(e&&e.code==='rate_limited'?'Too many estimates at once. Wait a minute and try again.':e&&e.code==='bad_key'?"Anthropic didn't accept your API key. Check it in Settings, or add ingredients by hand.":"The estimate didn't come through. Try again, or type the calories yourself.");
  }
  drawDet();
 }
 function saveDet(){
  if(cur.busy)return;
- const items=cur.items.filter(x=>x.name.trim()||x.cal).map(normItem);
- if(!items.length){if(!cur.isNew)del(cur.id);closeDet();return}
+ if(!cur.calSet&&!totals().cal){hint('Type the calories first. Enter 0 if it has none.',true);$('dCal').focus();return}
+ let items=cur.items.filter(x=>x.name.trim()||x.cal||x.p||x.c||x.f).map(normItem);if(!items.length)items=[normItem({})];
  cur.items=items;const t=totals();
- const name=cur.name.trim()||items.map(x=>x.name).filter(Boolean).slice(0,3).join(', ')||'Meal';
+ const name=cur.name.trim()||items.map(x=>x.name).filter(Boolean).slice(0,3).join(', ')||'Quick add';
+ if(items.length===1&&!cur.ai)items[0].name=name;
  if(cur.code){const P=k=>items.reduce((a,x)=>a+(+x[k]||0),0);put('p_'+cur.code,{kind:'product',code:cur.code,name,serving:items.length===1?items[0].portion:'',cal:P('cal'),p:P('p'),c:P('c'),f:P('f'),t:Date.now()})}
  put(cur.id,{kind:'meal',day:cur.day,t:cur.t,name,type:cur.type,servings:cur.servings,items,code:cur.code||null,img:okImg(cur.img)?cur.img:null,cal:Math.round(t.cal),protein:Math.round(t.p),carbs:Math.round(t.c),fat:Math.round(t.f)});
  wk=ws(cur.day);sel=cur.day;closeDet();setView('week');
@@ -307,7 +334,7 @@ async function lookup(code){
 }
 function openProduct(p,code){
  openNew('product');cur.code=code;cur.name=p.name||'';
- cur.items=[normItem({name:p.name,portion:p.serving,cal:p.cal,p:p.p,c:p.c,f:p.f})];cur.edit=-1;
+ cur.items=[normItem({name:p.name,portion:p.serving,cal:p.cal,p:p.p,c:p.c,f:p.f})];cur.edit=-1;cur.calSet=true;cur.auto=false;
  drawDet();stat((p.serving?p.serving+' per serving. ':'')+'Use − / + for how many servings you had.');
 }
 async function onLabel(file){
@@ -321,7 +348,7 @@ Values are per ONE serving as printed. If there is no readable nutrition label, 
   if(!j.isLabel){bSheet("Couldn't read a label",'Make sure the whole Nutrition Facts panel is in the photo and in focus.',`<button class="blk" data-b="label">Try again</button><button class="ghost" data-b="manual">Enter it by hand</button>`);return}
   closeOv('bsheet');
   openProduct({name:String(j.name||''),serving:String(j.serving||''),cal:j.cal,p:j.p,c:j.c,f:j.f},bcode);
-  stat('Read from the label. Check the name, then tap Done and this barcode will log instantly next time.');
+  stat('Read from the label. Check the name, then tap Add and this barcode will log instantly next time.');
  }catch(e){bSheet("The label didn't come through",e&&e.code==='rate_limited'?'Too many requests. Wait a minute and try again.':'Try again, or enter it by hand.',`<button class="blk" data-b="label">Try again</button><button class="ghost" data-b="manual">Enter it by hand</button>`)}
 }
 function drawProds(){
@@ -331,7 +358,7 @@ function drawProds(){
 $('bfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)onBarcode(f)};
 $('lfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)onLabel(f)};
 $('bsheet').addEventListener('click',e=>{if(e.target.id==='bsheet'){closeOv('bsheet');return}const b=e.target.closest('[data-b]');if(!b)return;const a=b.dataset.b;
- if(a==='retry')$('bfile').click();else if(a==='label')$('lfile').click();else if(a==='manual'){closeOv('bsheet');openNew('quick');cur.code=bcode;drawDet();stat('Fill in one serving from the package. Tap Done and this barcode will log instantly next time.')}});
+ if(a==='retry')$('bfile').click();else if(a==='label')$('lfile').click();else if(a==='manual'){closeOv('bsheet');openNew('quick');cur.code=bcode;drawDet();stat('Fill in one serving from the package. Tap Add and this barcode will log instantly next time.')}});
 $('bsheet').addEventListener('submit',e=>{e.preventDefault();const v=$('bNum').value.replace(/\D/g,'');if(v.length>=6)lookup(v)});
 
 /* ---------- events ---------- */
@@ -371,19 +398,35 @@ document.body.addEventListener('click',e=>{const o=e.target.closest('[data-open]
 $('dBack').onclick=closeDet;
 $('dDone').onclick=saveDet;
 $('dDel').onclick=()=>{if(!cur.isNew)del(cur.id);closeDet()};
-$('dType').onchange=e=>cur.type=e.target.value;
-$('dName').oninput=e=>cur.name=e.target.value;
+$('dType').onclick=e=>{const b=e.target.closest('[data-m]');if(b){cur.type=b.dataset.m;drawDet()}};
+$('dName').oninput=e=>{cur.name=e.target.value;drawRec()};
+$('dName').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('dRec').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const m=recs[+b.dataset.r],n=+m.servings||1;
+ cur.name=m.name;cur.servings=n;cur.items=(m.items&&m.items.length?m.items:[{name:m.name,cal:m.cal/n,p:m.protein/n,c:m.carbs/n,f:m.fat/n}]).map(normItem);cur.calSet=true;cur.auto=false;cur.quick=false;hint('');if(document.activeElement)document.activeElement.blur();$('dName').value=cur.name;drawDet();$('det').scrollTop=0};
+[['dCal','cal'],['dP','p'],['dC','c'],['dF','f']].forEach(([id,k])=>{
+ $(id).onfocus=()=>{base={k,v:cur.items.map(x=>x[k])};$(id).select()};
+ $(id).onblur=()=>{base=null;if(cur)drawTot()};
+ $(id).oninput=e=>{
+  const raw=e.target.value.replace(',','.').replace(k==='cal'?/[^\d]/g:/[^\d.]/g,'');if(raw!==e.target.value)e.target.value=raw;
+  setTotal(k,parseFloat(raw)||0);hint('');
+  if(k==='cal'){cur.calSet=raw!=='';cur.auto=raw===''}
+  else if(cur.auto){const t=totals(),n=t.p*4+t.c*4+t.f*9;setTotal('cal',n);if(n)hint('Calories worked out from protein, carbs and fat. Type over them to change.')}
+  drawTot();if(cur.items.length>1||cur.ai)drawItems();
+ }});
+$('byHand').onclick=()=>{cur.fix=null;cur.quick=true;stat('');drawDet();$('dCal').focus()};
+/* keep the Add button above the phone keyboard */
+if(window.visualViewport){const vv=window.visualViewport,lift=()=>{const k=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);$('det').style.setProperty('--kb',(k>80?k:0)+'px')};vv.addEventListener('resize',lift);vv.addEventListener('scroll',lift)}
 $('sMinus').onclick=()=>{cur.servings=Math.max(.5,cur.servings-(cur.servings>1?1:.5));drawDet()};
 $('sPlus').onclick=()=>{cur.servings=cur.servings<1?1:cur.servings+1;drawDet()};
 $('fixBtn').onclick=()=>{if(cur.busy)return;cur.fix=cur.fix?null:(cur.items.length||cur.img?'fix':'desc');drawDet();if(cur.fix)$('fixTxt').focus()};
 $('fixGo').onclick=()=>{const t=$('fixTxt').value.trim();if(!t&&!cur.img){$('fixTxt').focus();return}runAI(t)};
 $('addIng').onclick=()=>{cur.items.push(normItem({}));cur.edit=cur.items.length-1;drawDet();$('dItems').querySelector('.ed input').focus()};
 $('dItems').onclick=e=>{const ed=e.target.closest('[data-ed]');if(ed){cur.edit=+ed.dataset.ed;drawDet();return}
- const rm=e.target.closest('[data-rm]');if(rm){cur.items.splice(+rm.dataset.rm,1);cur.edit=-1;drawDet();return}
+ const rm=e.target.closest('[data-rm]');if(rm){cur.items.splice(+rm.dataset.rm,1);cur.edit=-1;if(!cur.items.length)cur.calSet=false;drawDet();return}
  if(e.target.closest('[data-ok]')){cur.edit=-1;drawDet()}};
-$('dItems').onfocusin=e=>{const i=e.target.dataset.i;if(i!=null&&e.target.dataset.f==='cal'){const x=cur.items[i];x._b={cal:x.cal,p:x.p,c:x.c,f:x.f}}};
+$('dItems').addEventListener('focusin',e=>{const i=e.target.dataset.i;if(i!=null&&e.target.dataset.f==='cal'){const x=cur.items[i];x._b={cal:x.cal,p:x.p,c:x.c,f:x.f}}});
 $('dItems').oninput=e=>{const i=e.target.dataset.i,f=e.target.dataset.f;if(i==null)return;const x=cur.items[i];
- if(f==='cal'){x.cal=+e.target.value||0;const b=x._b;if(b&&b.cal>0&&x.cal>0){const k=x.cal/b.cal;x.p=Math.round(b.p*k);x.c=Math.round(b.c*k);x.f=Math.round(b.f*k)}drawTot()}else x[f]=e.target.value};
+ if(f==='cal'){x.cal=+e.target.value||0;cur.calSet=true;cur.auto=false;const b=x._b;if(b&&b.cal>0&&x.cal>0){const k=x.cal/b.cal;x.p=Math.round(b.p*k);x.c=Math.round(b.c*k);x.f=Math.round(b.f*k)}drawTot()}else x[f]=e.target.value};
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(cur)closeDet();closeOv('menu');closeOv('wsheet');closeOv('bsheet')});
 
 /* ---------- backup, key, install ---------- */

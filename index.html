@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://world.openfoodfacts.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://world.openfoodfacts.org; base-uri 'none'; form-action 'none'">
 <meta name="description" content="A weekly calorie counter: one budget for the whole week, a bar for each day, and a weekly recap.">
 <meta name="theme-color" content="#f2f3f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121318" media="(prefers-color-scheme: dark)">
@@ -54,6 +54,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 <symbol id="code" viewBox="0 0 24 24"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/></symbol>
 <symbol id="plate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></symbol>
 <symbol id="cls" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
 <symbol id="lt" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="gt" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="sl" viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></symbol>
@@ -214,7 +215,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
   <div class="g3"><label>Protein (g)<input type="number" id="sP" inputmode="numeric"></label><label>Carbs (g)<input type="number" id="sC" inputmode="numeric"></label><label>Fat (g)<input type="number" id="sF" inputmode="numeric"></label></div>
   <label>Week starts on<select id="sStart"><option value="1">Monday</option><option value="0">Sunday</option></select></label>
   <button class="blk" id="sSave">Save</button>
-  <p class="mute" style="font-size:14px;margin:0">Your week is seven times the daily target. A new target starts with this week, so past recaps stay as they were. A common starting point for steady loss is about 500 calories under what you burn in a day, roughly 1 lb a week. Most women shouldn't go under about 1,200 a day without a doctor's guidance. Photo estimates can be off by 20% or more, so treat them as a guide.</p>
+  <p class="mute" style="font-size:14px;margin:0">Your week is seven times the daily target. A new target starts with this week, so past recaps stay as they were. A common starting point for steady loss is about 500 calories under what you burn in a day, roughly 1 lb a week. Most women shouldn't go under about 1,200 a day without a doctor's guidance. Portions are easy to misjudge, so treat every number as a guide.</p>
  </div>
  <div class="card set" id="instCard" style="margin-top:12px">
   <h2 class="sh2">Put it on your phone</h2>
@@ -226,14 +227,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
   <div class="two"><button class="blk" id="bkOut">Save backup</button><button class="ghost" id="bkIn">Load backup</button></div>
   <p class="sp" id="bkMsg" role="status"></p>
  </div>
- <div class="card set" style="margin-top:12px">
-  <h2 class="sh2">Photo estimates</h2>
-  <p class="sp">Optional. Add your own Anthropic API key to get calorie estimates from a photo or a description. Each estimate is billed to your key. The key is stored on this phone, is never in a backup, and is sent only to Anthropic.</p>
-  <label>API key<input type="password" id="aiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></label>
-  <div class="two"><button class="blk" id="aiSave">Save key</button><button class="ghost" id="aiDel">Remove key</button></div>
-  <p class="sp" id="aiMsg" role="status"></p>
- </div>
- <p class="note">Barcodes are looked up on Open Food Facts, a free public food database.</p>
+ <p class="note">Barcodes are looked up on Open Food Facts, a free public food database. The built-in food list uses USDA figures. Brand and restaurant foods can change, so treat the numbers as a guide.</p>
 </div>
 </main>
 
@@ -254,9 +248,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
  </div>
  <button class="fab" id="fab" aria-label="Add food"><svg class="i"><use href="#plus"/></svg></button>
 </div></nav>
-<input type="file" id="file" accept="image/*" class="hide">
 <input type="file" id="bfile" accept="image/*" class="hide">
-<input type="file" id="lfile" accept="image/*" class="hide">
 <input type="file" id="bkFile" accept=".json,application/json" class="hide">
 
 <style>
@@ -273,14 +265,13 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 </style>
 <div class="ov hide" id="menu"><div class="sh"><h2 id="mT" style="font-size:22px;font-weight:800;margin:2px 4px 14px">Add food</h2>
  <div class="opts">
-  <button class="opt ai" data-a="scan"><svg class="i"><use href="#cam"/></svg>Snap a photo</button>
+  <button class="opt wide" data-a="search"><svg class="i"><use href="#find"/></svg>Search food</button>
+  <button class="opt" data-a="desc"><svg class="i"><use href="#pen"/></svg>Describe it</button>
   <button class="opt" data-a="barcode"><svg class="i"><use href="#code"/></svg>Scan barcode</button>
-  <button class="opt ai" data-a="desc"><svg class="i"><use href="#pen"/></svg>Describe it</button>
   <button class="opt" data-a="quick"><svg class="i"><use href="#bolt"/></svg>Type calories</button>
-  <button class="opt wide" data-a="weight"><svg class="i"><use href="#scale"/></svg>Log weight</button>
+  <button class="opt" data-a="weight"><svg class="i"><use href="#scale"/></svg>Log weight</button>
  </div>
  <div id="prods"></div>
- <p class="sp" id="aiHint" style="margin:14px 4px 0">Want estimates from a photo? Add an API key in Settings.</p>
 </div></div>
 
 <style>
@@ -335,10 +326,12 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .rw input{width:auto;font-weight:600}
 .step{display:flex;align-items:center;background:var(--soft);border-radius:999px}
 .step button{width:48px;font-size:22px;font-weight:500}
-.step span{min-width:30px;text-align:center;font-weight:700}
-.rec{margin-top:10px}.rec p{margin:0 2px 4px;font-size:13px;color:var(--mute)}
-.rec button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:0 2px;border-radius:0;border-top:1px solid var(--line);font-weight:500;text-align:left}
-.rec button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rec button b{flex:none}
+.step input{width:52px;background:none;padding:0;text-align:center;font-weight:700}
+.rw select{width:auto;max-width:62%;font-weight:600}
+.fl.fd{margin:0 0 12px}
+.rec{margin:-4px 0 12px}.rec:empty{display:none}.rec small{display:block;font-size:13px;font-weight:400;color:var(--mute)}.ing.ed .rec{grid-column:1/-1;margin:0}.rec p{margin:0 2px 4px;font-size:13px;color:var(--mute)}
+.rec button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:50px;padding:5px 2px;border-radius:0;border-top:1px solid var(--line);font-weight:500;text-align:left}
+.rec button b{flex:none}
 @media(max-width:350px){.mls button{font-size:12.5px}}
 .stat{margin:0 0 12px;background:var(--soft);border-radius:16px;padding:12px 14px;font-size:14px}
 @keyframes pulse{50%{opacity:.35}}.busy{animation:pulse 1.2s infinite}
@@ -363,9 +356,11 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
    <div class="fix hide" id="fixBox">
     <textarea id="fixTxt" rows="3" aria-label="Description"></textarea>
     <button class="blk" id="fixGo"></button>
-    <button id="byHand">Type the calories instead</button>
+    <button id="byHand">Search or type it instead</button>
    </div>
    <div id="dForm">
+    <label class="fl fd">Food<input id="dName" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Search, e.g. coffee or 2 eggs"></label>
+    <div class="rec" id="dRec"></div>
     <label class="calf" id="calF"><span>Calories</span><input id="dCal" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="0"></label>
     <p class="hint hide" id="dHint" role="status"></p>
     <div class="mt">
@@ -373,20 +368,19 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
      <label><i class="dot" style="background:var(--carb)"></i>Carbs<div><input id="dC" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="–"><em>g</em></div></label>
      <label><i class="dot" style="background:var(--fat)"></i>Fat<div><input id="dF" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="–"><em>g</em></div></label>
     </div>
-    <label class="fl">Name<input id="dName" autocomplete="off" enterkeyhint="done" placeholder="Optional, e.g. Coffee"></label>
-    <div class="rec" id="dRec"></div>
     <div class="fl" id="mlL">Meal</div>
     <div class="mls" id="dType" role="group" aria-labelledby="mlL"><button data-m="Breakfast">Breakfast</button><button data-m="Lunch">Lunch</button><button data-m="Dinner">Dinner</button><button data-m="Snack">Snack</button></div>
-    <div class="rw"><span>Servings</span><div class="step"><button id="sMinus" aria-label="Fewer servings">−</button><span id="dServ">1</span><button id="sPlus" aria-label="More servings">+</button></div></div>
+    <label class="rw" id="porRow">Serving size<select id="dPor"></select></label>
+    <div class="rw"><span>Servings</span><div class="step"><button id="sMinus" aria-label="Fewer servings">−</button><input id="dServ" inputmode="decimal" autocomplete="off" maxlength="5" aria-label="Number of servings" value="1"><button id="sPlus" aria-label="More servings">+</button></div></div>
     <label class="rw">Day<input type="date" id="dDay"></label>
     <div id="dIng"><div class="ihead"><h3>What's in it</h3><button id="addIng">+ Add item</button></div><div id="dItems"></div></div>
-    <div id="fixWrap" style="margin-top:12px"><button class="ghost ai" id="fixBtn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px"><svg class="i"><use href="#spark"/></svg>Fix the estimate</button></div>
    </div>
   </div>
  </div>
  <div class="dfoot" id="dFoot"><div class="in"><button class="blk" id="dDone">Add food</button></div></div>
 </div>
 
+<script src="foods.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

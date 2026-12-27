@@ -1,6 +1,6 @@
 # Calorie tracker
 
-A weekly calorie counter that runs as a phone app. It gives you one budget for the whole week, a bar for each day, a weekly recap, barcode scanning, and a weight chart.
+A weekly calorie counter that runs as a phone app. It gives you one budget for the whole week, a bar for each day, a weekly recap, a built-in food list, barcode scanning, and a weight chart.
 
 ## Turn on the website
 
@@ -19,10 +19,12 @@ Do this before you log anything, because the home screen app can keep its own se
 
 Meals and weights are stored in the browser on your device (IndexedDB). Nothing is uploaded to this repo. Use **Settings > Backup** to save a copy or move to a new phone.
 
-The app contacts two outside services:
+The only outside service it uses is **Open Food Facts**, when you scan a barcode it hasn't seen. Only the barcode number is sent.
 
-- **Open Food Facts**, when you scan a barcode it hasn't seen. Only the barcode number is sent.
-- **Anthropic**, only if you add your own API key in Settings for photo estimates. The key stays on your device and is left out of backups. Never commit a key to this repo.
+## Where the numbers come from
+
+- **Food list** (`foods.js`): 430 everyday foods from the USDA National Nutrient Database for Standard Reference, Release 28 (public domain). Mixed items such as a latte or a PB&J are added up from USDA ingredients in typical amounts. Brand and restaurant recipes change, so treat those as a guide.
+- **Barcodes**: Open Food Facts, which is written by volunteers.
 
 ## Files
 
@@ -32,6 +34,7 @@ There is no build step. Edit and push.
 | --- | --- |
 | `index.html` | Screens and styles |
 | `app.js` | App logic |
+| `foods.js` | Food list |
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icons/` | Home screen name and icons |
 | `vendor/` | ZXing barcode reader and the Figtree font, with their licenses |

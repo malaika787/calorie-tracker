@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://world.openfoodfacts.org; base-uri 'none'; form-action 'none'">
+<meta name="description" content="A weekly calorie counter: one budget for the whole week, a bar for each day, and a weekly recap.">
+<meta name="theme-color" content="#f2f3f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121318" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Calorie tracker</title>
+<style>
+@font-face{font-family:Figtree;src:url(vendor/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f6,#121318);--card:light-dark(#fff,#1d1f26);--ink:light-dark(#15161b,#f4f5f7);--mute:light-dark(#5c616d,#a6abb8);--line:light-dark(#e9ebef,#2e313b);--soft:light-dark(#eef0f3,#2a2d36);--soft2:light-dark(#dfe2e8,#3a3e4a);--btn:light-dark(#15161b,#f4f5f7);--bink:light-dark(#fff,#15161b);--tom:#ff5a36;--pale:light-dark(#ffc4b4,#7d3b2b);--blu:light-dark(#1f4fa8,#9dbdf8);--sky:light-dark(#8fb3f5,#5b86d6);--pro:#e5432d;--carb:#e0a100;--fat:#3f7be8;--fire:light-dark(#c93a1b,#ff7a5a);--grn:light-dark(#1b7a49,#57c98b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.02em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:999px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--fat);outline-offset:2px}
+input,select,textarea{background:var(--soft);border:0;border-radius:14px;min-height:44px;padding:10px 14px;width:100%}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border-radius:24px;padding:18px;}
+.app{max-width:560px;margin:0 auto;padding:env(safe-area-inset-top) 16px calc(120px + env(safe-area-inset-bottom))}
+.mute{color:var(--mute)}
+.hide{display:none!important}
+.blk{background:var(--btn);color:var(--bink);padding:0 22px}
+.ghost{border:1.5px solid var(--line);background:var(--card);padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="flame" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.6 2.2c.4 2.6 2 4.2 3.5 5.8 1.5 1.6 2.9 3.3 2.9 6.1A7 7 0 0 1 5 14.1c0-2.3 1-4 2.4-5.3.3 1.6 1.1 2.7 2.3 3.2-.4-3.8.7-7.4 2.9-9.8zM12 14c-1 1-1.6 2-1.6 3.1a1.6 1.6 0 0 0 3.2 0c0-1.1-.6-2.1-1.6-3.1z"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="scale" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a4 4 0 0 1 6 0l-2 2"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.5 3 7 7.5 7.5v1C15 12 12.6 14.5 12 19h-1c-.6-4.5-3-7-7.5-7.5v-1C8 10 10.4 7.5 11 3z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M6 20v-7M12 20V5M18 20v-10"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/></symbol>
+<symbol id="plate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="lt" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="gt" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="sl" viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h2a2.5 2.5 0 0 1 0 5h-2M8 5V3M12 5V3"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-6 8.5H9A9 9 0 0 1 3 11zM8 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><path d="M4 3v4a3 3 0 0 0 6 0V3M7 3v18M17 21v-7M17 14c-2 0-3-2-3-5s1.500-6 3-6z"/></symbol>
+<symbol id="apple" viewBox="0 0 24 24"><path d="M12 8c-2-2-7-1.500-7 4 0 5 3.500 8 5.500 8 .8 0 1-.4 1.500-.4s.7.4 1.500.4c2 0 5.500-3 5.500-8 0-5.500-5-6-7-4zM12 8c0-2 1-4 3-5"/></symbol>
+</defs></svg>
+
+<style>
+.hhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:26px 0 14px}
+.hhead h1{font-size:28px;font-weight:800}
+.hhead .mute{margin-top:3px;font-size:15px}
+.nv{display:flex;gap:8px;flex:none}
+.nv button{width:44px;height:44px;background:var(--card);display:grid;place-content:center}
+.nv button:disabled{opacity:.35;cursor:default}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.wh{padding:20px 18px 16px;border-radius:28px}
+.wtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.wtop .big{font-size:60px;line-height:.95;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.wtop .lb{margin-top:6px;font-size:16px;font-weight:600}
+.wtop .sd{text-align:right;font-size:13px;color:var(--mute);flex:none;padding-bottom:2px}
+.bars{position:relative;margin-top:16px}
+.bars .tl{position:absolute;left:0;right:0;border-top:2px dotted var(--mute);opacity:.6}
+.bars .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.bars button{display:flex;flex-direction:column;align-items:center;gap:8px;border-radius:14px;padding:0}
+.bars .c{height:118px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.bars .n{font-size:11px;line-height:13px;padding:0 2px;background:var(--card);font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.bars .b{width:32px;max-width:78%;border-radius:12px;background:var(--pale);transition:background .2s,height .3s}
+.bars .b.e{background:var(--soft)}
+.bars .d{width:32px;height:32px;border-radius:50%;display:grid;place-content:center;font-size:14px;font-weight:700;color:var(--mute)}
+.bars .td .d{box-shadow:inset 0 0 0 2px var(--line)}
+.bars [aria-pressed=true] .b{background:var(--tom)}
+.bars [aria-pressed=true] .b.e{background:var(--soft2)}
+.bars [aria-pressed=true] .n{color:var(--ink)}
+.bars [aria-pressed=true] .d{background:var(--btn);color:var(--bink);box-shadow:none}
+.pace{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.pace small{display:block;margin-top:4px;font-size:13px;color:var(--mute)}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:18px 2px 10px}
+.dh h2{font-size:20px;font-weight:800}
+.dh span{font-size:15px;font-weight:600;color:var(--mute)}
+.mac{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 2px 14px;font-size:13px}
+.mac p{display:flex;justify-content:space-between;gap:4px;margin:0 0 5px;color:var(--mute)}.mac p b{color:var(--ink)}
+.mac i{display:block;height:6px;border-radius:3px;background:var(--soft2);overflow:hidden}.mac i i{background:var(--k);transition:width .3s}
+.ml{background:var(--card);border-radius:24px;padding:4px 14px}
+.ml button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 0;text-align:left;font-weight:400;border-radius:0}
+.ml button+button{border-top:1px solid var(--line)}
+.ml .t{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-content:center;background:var(--k) center/cover;color:var(--kk)}
+.ml .t svg{width:22px;height:22px}
+.ml .x{flex:1}.ml .x b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml .x span{font-size:13px;color:var(--mute)}
+.ml .k{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.ml .none{padding:22px 4px;text-align:center;color:var(--mute);font-size:15px}
+.note{font-size:13px;color:var(--mute);text-align:center;margin-top:16px}
+@media(max-width:350px){.hhead h1{font-size:23px}.nav .tabs button{font-size:13px}.wtop .sd{font-size:12px}.wtop .big{font-size:48px}.bars .n{font-size:10px;padding:0}}
+</style>
+<main class="app">
+<div id="v-week">
+ <div class="hhead"><div><h1 id="wT">This week</h1><div class="mute" id="wR"></div></div><div class="nv"><button id="wPrev" aria-label="Previous week"><svg class="i"><use href="#lt"/></svg></button><button id="wNext" aria-label="Next week"><svg class="i"><use href="#gt"/></svg></button><button id="gear" aria-label="Settings"><svg class="i"><use href="#sl"/></svg></button></div></div>
+ <div class="card wh">
+  <div class="wtop"><div><div class="big" id="wBig">–</div><div class="lb" id="wLb"></div></div><div class="sd" id="wSd"></div></div>
+  <div class="bars" id="wBars"></div>
+  <div class="pace" id="wPace"></div>
+ </div>
+ <div class="dh"><h2 id="dT"></h2><span id="dS"></span></div>
+ <div class="mac" id="dM"></div>
+ <div class="ml" id="meals"></div>
+ <p class="note" id="syncNote"></p>
+</div>
+
+<style>
+.rh{background:var(--tom);color:#15161b;border-radius:28px;padding:20px 18px 18px}
+.rh .big{font-size:68px;line-height:.92;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.rh p{margin:8px 0 0;font-size:17px;font-weight:700}.rh p+p{margin-top:12px;font-size:16px;font-weight:500}
+.rc{margin-top:12px;padding:16px 18px 14px}
+.rc h2{font-size:17px;font-weight:800}
+.rc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rc .hd span{font-size:13px;color:var(--mute)}
+.dv{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:10px;text-align:center;font-size:12px;font-weight:700}
+.dv .u{height:78px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.dv .u i{width:28px;max-width:76%;background:var(--tom);border-radius:8px 8px 0 0}
+.dv .z{height:2px;background:var(--ink)}
+.dv .l{height:42px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--blu)}
+.dv .l i{width:28px;max-width:76%;background:var(--sky);border-radius:0 0 8px 8px}
+.dv .w{color:var(--mute);font-size:13px}
+.st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.st .card{padding:14px 16px}.st b{display:block;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.2}.st span{font-size:14px;color:var(--mute)}
+.wa{display:grid;gap:8px;margin-top:10px}
+.wa div{display:grid;grid-template-columns:56px minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.wa i{height:14px;border-radius:7px;background:var(--pale)}.wa .on i{background:var(--tom)}
+.wa b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+<div id="v-recap" class="hide">
+ <div class="hhead"><div><h1 id="rT">Last week</h1><div class="mute" id="rR"></div></div><div class="nv"><button id="rPrev" aria-label="Previous week"><svg class="i"><use href="#lt"/></svg></button><button id="rNext" aria-label="Next week"><svg class="i"><use href="#gt"/></svg></button></div></div>
+ <div class="rh"><div class="big" id="rBig">–</div><p id="rLb">calories a day on average</p><p id="rTxt"></p></div>
+ <div id="rMore">
+  <div class="card rc"><div class="hd"><h2>Above and below target</h2><span id="rTg"></span></div><div class="dv" id="rDv"></div></div>
+  <div class="st"><div class="card"><b id="rNear"></b><span>within 150 of target</span></div><div class="card"><b id="rPro"></b><span id="rProL"></span></div></div>
+ </div>
+ <div class="card rc"><h2>Daily average by week</h2><div class="wa" id="rWa"></div></div>
+</div>
+
+
+<style>
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.wcard{padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:center}
+.wcard .in{padding:18px 16px 14px;flex:1}
+.wcard .val{font-size:30px;font-weight:800;letter-spacing:-.03em;margin:4px 0 10px}
+.prog{height:6px;background:var(--soft);border-radius:9px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);border-radius:9px}
+.wcard button{border-radius:0;background:var(--btn);color:var(--bink);display:flex;justify-content:space-between;align-items:center;padding:0 18px;min-height:50px}
+.scard{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.flm{position:relative;width:64px;height:64px;color:var(--fire)}
+.flm svg{width:64px;height:64px}
+.flm b{position:absolute;inset:auto 0 4px;font-size:22px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(150,70,0,.5)}
+.scard .lbl{color:var(--fire);font-weight:700;margin:4px 0 10px}
+.wdots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mute);width:100%}
+.wdots span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.wdots i{width:20px;height:20px;border-radius:50%;background:var(--soft);display:grid;place-content:center;color:#fff;font-style:normal;font-size:11px}
+.wdots .on{color:var(--fire)}.wdots .on i{background:var(--fire)}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.chead h3{font-size:18px;font-weight:600}
+.gpill{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--mute)}
+.gpill b{color:var(--ink)}.gpill svg{width:14px;height:14px}
+.cwrap{position:relative}
+#wchart{width:100%;height:220px;display:block;touch-action:pan-y}
+.tip{position:absolute;background:var(--btn);color:var(--bink);border-radius:12px;padding:6px 10px;font-size:13px;pointer-events:none;transform:translate(-50%,-115%);white-space:nowrap}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--soft);border-radius:999px;padding:4px;margin-top:10px}
+.seg button{min-height:38px;color:var(--mute);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.msg{margin-top:12px;background:light-dark(#e9f7ef,#16301f);color:var(--grn);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;text-align:center}
+.wl{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-left:2px}
+</style>
+<div id="v-prog" class="hide">
+ <div class="hhead"><h1>Progress</h1></div>
+ <div class="g2">
+  <div class="card wcard"><div class="in"><div class="mute" style="font-size:14px">Your weight</div><div class="val" id="pW">–</div><div class="prog"><i id="pBar" style="width:0"></i></div><div class="mute" style="font-size:14px;margin-top:10px" id="pGoal">Set a goal in Settings</div></div><button id="logW">Log weight <svg class="i"><use href="#arrow"/></svg></button></div>
+  <div class="card scard"><div class="flm"><svg><use href="#flame"/></svg><b id="pStreak">0</b></div><div class="lbl">Day streak</div><div class="wdots" id="pDots"></div></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="chead"><h3>Weight progress</h3><span class="gpill" id="pPct"><svg class="i"><use href="#flag"/></svg><b>–</b> of goal</span></div>
+  <div class="cwrap"><svg id="wchart" aria-label="Weight chart"></svg><div class="tip hide" id="tip"></div></div>
+  <div class="seg" id="seg"><button data-r="90">90D</button><button data-r="182" aria-pressed="true">6M</button><button data-r="365">1Y</button><button data-r="0">ALL</button></div>
+  <div class="msg" id="pMsg"></div>
+  <div id="wlist" style="margin-top:12px"></div>
+ </div>
+</div>
+
+<style>
+.sh2{font-size:18px;font-weight:800}.sp{margin:0;font-size:14px;color:var(--mute)}.sp:empty{display:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.two button{padding:0 8px}
+.set{display:grid;gap:14px}.set input,.set select{color:var(--ink)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.set label{font-size:14px;color:var(--mute);display:grid;gap:6px}
+</style>
+<div id="v-prof" class="hide">
+ <div class="hhead"><h1>Settings</h1><div class="nv"><button id="setBack" aria-label="Back to week"><svg class="i"><use href="#back"/></svg></button></div></div>
+ <div class="card set">
+  <label>Daily calorie target<input type="number" id="sTarget" inputmode="numeric" placeholder="1800"></label>
+  <label>Goal weight (lb)<input type="number" id="sGoal" step="0.1" inputmode="decimal" placeholder="e.g. 150"></label>
+  <div class="g3"><label>Protein (g)<input type="number" id="sP" inputmode="numeric"></label><label>Carbs (g)<input type="number" id="sC" inputmode="numeric"></label><label>Fat (g)<input type="number" id="sF" inputmode="numeric"></label></div>
+  <label>Week starts on<select id="sStart"><option value="1">Monday</option><option value="0">Sunday</option></select></label>
+  <button class="blk" id="sSave">Save</button>
+  <p class="mute" style="font-size:14px;margin:0">Your week is seven times the daily target. A new target starts with this week, so past recaps stay as they were. A common starting point for steady loss is about 500 calories under what you burn in a day, roughly 1 lb a week. Most women shouldn't go under about 1,200 a day without a doctor's guidance. Photo estimates can be off by 20% or more, so treat them as a guide.</p>
+ </div>
+ <div class="card set" id="instCard" style="margin-top:12px">
+  <h2 class="sh2">Put it on your phone</h2>
+  <p class="sp">iPhone: open this page in Safari, tap Share, then Add to Home Screen. Android: open it in Chrome, tap the menu, then Add to Home screen. Do this before you log anything, because the home screen app can keep its own separate data.</p>
+ </div>
+ <div class="card set" style="margin-top:12px">
+  <h2 class="sh2">Backup</h2>
+  <p class="sp">Everything is saved on this phone only. Clearing your browser data or deleting the app can erase it, so save a backup now and then.</p>
+  <div class="two"><button class="blk" id="bkOut">Save backup</button><button class="ghost" id="bkIn">Load backup</button></div>
+  <p class="sp" id="bkMsg" role="status"></p>
+ </div>
+ <div class="card set" style="margin-top:12px">
+  <h2 class="sh2">Photo estimates</h2>
+  <p class="sp">Optional. Add your own Anthropic API key to get calorie estimates from a photo or a description. Each estimate is billed to your key. The key is stored on this phone, is never in a backup, and is sent only to Anthropic.</p>
+  <label>API key<input type="password" id="aiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></label>
+  <div class="two"><button class="blk" id="aiSave">Save key</button><button class="ghost" id="aiDel">Remove key</button></div>
+  <p class="sp" id="aiMsg" role="status"></p>
+ </div>
+ <p class="note">Barcodes are looked up on Open Food Facts, a free public food database.</p>
+</div>
+</main>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:0 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+.nav .in{max-width:560px;margin:0 auto;display:flex;gap:12px;align-items:center}
+.tabs{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:light-dark(#fff,#343846);border-radius:999px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.16);pointer-events:auto}
+.tabs button{color:var(--ink);font-weight:700;font-size:15px;min-height:52px;padding:0}
+.tabs button[aria-selected=true]{background:var(--btn);color:var(--bink)}
+.fab{width:64px;height:64px;flex:none;border-radius:50%;background:var(--tom);color:#15161b;display:grid;place-content:center;box-shadow:0 8px 24px rgba(255,90,54,.35);pointer-events:auto}
+.fab svg{width:28px;height:28px}
+</style>
+<nav class="nav"><div class="in">
+ <div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-v="week">Week</button>
+  <button role="tab" aria-selected="false" data-v="recap">Recap</button>
+  <button role="tab" aria-selected="false" data-v="prog">Progress</button>
+ </div>
+ <button class="fab" id="fab" aria-label="Add food"><svg class="i"><use href="#plus"/></svg></button>
+</div></nav>
+<input type="file" id="file" accept="image/*" class="hide">
+<input type="file" id="bfile" accept="image/*" class="hide">
+<input type="file" id="lfile" accept="image/*" class="hide">
+<input type="file" id="bkFile" accept=".json,application/json" class="hide">
+
+<style>
+.ov{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);width:100%;max-width:560px;border-radius:28px 28px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{background:var(--card);border-radius:20px;padding:18px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;min-height:100px}
+.opt svg{width:26px;height:26px;color:var(--fire)}
+.opt.wide{grid-column:1/-1;min-height:64px;flex-direction:row;align-items:center}
+.ptitle{font-size:14px;color:var(--mute);margin:18px 4px 8px}
+.plist{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.plist button{flex:none;background:var(--card);border-radius:16px;padding:8px 14px;text-align:left;font-weight:600;max-width:200px}
+.plist small{display:block;font-weight:400;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<div class="ov hide" id="menu"><div class="sh"><h2 id="mT" style="font-size:22px;font-weight:800;margin:2px 4px 14px">Add food</h2>
+ <div class="opts">
+  <button class="opt ai" data-a="scan"><svg class="i"><use href="#cam"/></svg>Snap a photo</button>
+  <button class="opt" data-a="barcode"><svg class="i"><use href="#code"/></svg>Scan barcode</button>
+  <button class="opt ai" data-a="desc"><svg class="i"><use href="#pen"/></svg>Describe it</button>
+  <button class="opt" data-a="quick"><svg class="i"><use href="#bolt"/></svg>Type calories</button>
+  <button class="opt wide" data-a="weight"><svg class="i"><use href="#scale"/></svg>Log weight</button>
+ </div>
+ <div id="prods"></div>
+ <p class="sp" id="aiHint" style="margin:14px 4px 0">Want estimates from a photo? Add an API key in Settings.</p>
+</div></div>
+
+<style>
+.bst{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+.bst svg{width:32px;height:32px;flex:none}
+.bcol{display:grid;gap:10px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+</style>
+<div class="ov hide" id="bsheet"><div class="sh">
+ <div class="bst"><svg class="i"><use href="#code"/></svg><div><h3 style="font-size:20px" id="bTitle">Scan barcode</h3><div class="mute" id="bMsg" style="margin-top:4px"></div></div></div>
+ <div class="bcol" id="bActs"></div>
+</div></div>
+
+<div class="ov hide" id="wsheet"><form class="sh" id="wform">
+ <h3 style="font-size:22px;margin-bottom:14px">Log weight</h3>
+ <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+  <input type="number" id="wIn" step="0.1" inputmode="decimal" placeholder="Weight (lb)" aria-label="Weight in pounds">
+  <input type="date" id="wDate" aria-label="Date">
+ </div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px"><button type="button" class="ghost" id="wCancel">Cancel</button><button class="blk">Save</button></div>
+</form></div>
+
+<style>
+.det{position:fixed;inset:0;z-index:40;background:var(--card);overflow:auto;display:flex;flex-direction:column}
+.det .wrap{max-width:560px;width:100%;margin:0 auto;flex:1;display:flex;flex-direction:column}
+.hero{position:relative;height:42vh;min-height:240px;background:#222 center/cover;flex:none}
+.hero.none{height:110px;min-height:0;background:var(--soft)}
+.hbar{position:absolute;inset:calc(12px + env(safe-area-inset-top)) 14px auto;display:flex;justify-content:space-between;align-items:center;color:#fff}
+.hero.none .hbar{color:var(--ink)}
+.hbar b{font-weight:600}
+.cb{width:44px;height:44px;border-radius:50%;background:rgba(40,40,44,.55);color:#fff;display:grid;place-content:center;backdrop-filter:blur(8px)}
+.hero.none .cb{background:var(--card);color:var(--ink)}
+.dbody{background:var(--card);border-radius:28px 28px 0 0;margin-top:-26px;position:relative;padding:20px 18px 120px;flex:1}
+.hero.none + .dbody{margin-top:0}
+.chips{display:flex;gap:8px;align-items:center}
+.chip{background:var(--soft);border-radius:999px;padding:4px 10px;font-size:14px;font-weight:500}
+.chips select,.chips input{width:auto;min-height:32px;padding:4px 10px;border-radius:999px;font-size:14px;font-weight:500}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px}
+.dname{font-size:22px;font-weight:700;background:none;padding:4px 0;border-radius:6px;letter-spacing:-.02em}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:999px}
+.step button{width:44px;font-size:22px;font-weight:400}
+.step span{min-width:30px;text-align:center;font-weight:600}
+.kc{display:flex;gap:16px;align-items:center;margin:16px 0 10px;padding:14px;border-radius:22px;box-shadow:0 4px 24px rgba(0,0,0,.08);background:var(--card)}
+.kc .fi{width:62px;height:62px;border-radius:16px;background:var(--soft);display:grid;place-content:center}
+.kc .fi svg{width:28px;height:28px}
+.kc b{display:block;font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.mt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mt div{border:1.5px solid var(--line);border-radius:18px;padding:10px 12px;font-size:13px;color:var(--mute)}
+.mt b{display:block;font-size:19px;color:var(--ink)}
+.stat{margin-top:12px;background:var(--soft);border-radius:16px;padding:12px 14px;font-size:14px}
+@keyframes pulse{50%{opacity:.35}}.busy{animation:pulse 1.2s infinite}
+.ihead{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.ihead h3{font-size:19px;font-weight:700}
+.ihead button{color:var(--mute);font-weight:500;padding:0 4px}
+.ing{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--soft);border-radius:16px;padding:12px 14px;margin-bottom:8px;width:100%;text-align:left;font-weight:400;min-height:50px}
+.ing.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ing.ed input{background:var(--card)}
+.ing.ed .full{grid-column:1/-1}
+.ing.ed .act{grid-column:1/-1;display:flex;justify-content:space-between}
+.fix{margin-top:12px;display:grid;gap:8px}
+.dfoot{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--card) 30%);padding:24px 18px calc(14px + env(safe-area-inset-bottom));z-index:41}
+.dfoot .in{max-width:524px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dfoot button{min-height:54px;display:flex;align-items:center;justify-content:center;gap:8px}
+</style>
+<div class="det hide" id="det" role="dialog" aria-modal="true" aria-label="Meal nutrition">
+ <div class="wrap">
+  <div class="hero" id="hero"><div class="hbar"><button class="cb" id="dBack" aria-label="Close"><svg class="i"><use href="#back"/></svg></button><b>Nutrition</b><button class="cb" id="dDel" aria-label="Delete meal"><svg class="i"><use href="#trash"/></svg></button></div></div>
+  <div class="dbody">
+   <div class="chips"><input type="date" id="dDay" aria-label="Day"><select id="dType" aria-label="Meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select></div>
+   <div class="trow"><input class="dname" id="dName" placeholder="Meal name" aria-label="Meal name"><div class="step"><button id="sMinus" aria-label="Fewer servings">−</button><span id="dServ">1</span><button id="sPlus" aria-label="More servings">+</button></div></div>
+   <div class="kc"><div class="fi"><svg class="i" style="stroke:none"><use href="#flame"/></svg></div><div><span class="mute">Calories</span><b id="dCal">0</b></div></div>
+   <div class="mt">
+    <div><i class="dot" style="background:var(--pro)"></i>Protein<b id="dP">0g</b></div>
+    <div><i class="dot" style="background:var(--carb)"></i>Carbs<b id="dC">0g</b></div>
+    <div><i class="dot" style="background:var(--fat)"></i>Fats<b id="dF">0g</b></div>
+   </div>
+   <div class="stat hide" id="dStat"></div>
+   <div class="fix hide" id="fixBox">
+    <textarea id="fixTxt" rows="3"></textarea>
+    <button class="blk" id="fixGo"></button>
+   </div>
+   <div class="ihead"><h3>Ingredients</h3><button id="addIng">+ Add more</button></div>
+   <div id="dItems"></div>
+  </div>
+ </div>
+ <div class="dfoot"><div class="in"><button class="ghost ai" id="fixBtn"><svg class="i"><use href="#spark"/></svg>Fix results</button><button class="blk" id="dDone">Done</button></div></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
